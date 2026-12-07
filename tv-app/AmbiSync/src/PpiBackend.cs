@@ -28,6 +28,8 @@ namespace TizenAmbilight
         static int[] _ppiLuma;      // scratch for PpiMedianCode (render loop only)
 
         static DateTime _lastPlaneProbeUtc = DateTime.MinValue;
+        /// <summary>Bis hierhin gilt der Fernseher trotz "standby"-Meldung als an (Video-Ebene hatte ein Bild).</summary>
+        static DateTime _planeOnUntilUtc = DateTime.MinValue;
         /// <summary>Stand-in result for a plane probe that was deliberately not made (shared, read-only).</summary>
         static readonly VideoPlaneResult PlaneAssumedLocked = new VideoPlaneResult { Rc = -4 };
         /// <summary>While the sampler carries the strip, ask the (DRM-locked) plane only this often.</summary>

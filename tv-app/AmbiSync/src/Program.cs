@@ -74,7 +74,7 @@ namespace TizenAmbilight
         public const string AppId = "de.mehrdad.AmbiSync";
         // Bump this whenever behaviour changes. It sat at "v3" through the HDR decode, the BT.2020->709
         // gamut map and the adaptive tone curve, which made build identification useless in telemetry.
-        public const string Version = "ambisync-1.6.4 (base TizenAmbilight v6)";
+        public const string Version = "ambisync-1.6.5 (base TizenAmbilight v6)";
 
         // ---- failure handling ----
         const int FailSleepMs = 200;                     // pause after a frame-less iteration
@@ -366,6 +366,24 @@ namespace TizenAmbilight
                         st.PowerState = "unknown->assume_on";
                     }
 
+                    // AmbiSync 1.6.5: der Fernseher meldet manchmal "standby", obwohl ein Bild läuft (gemessen:
+                    // Bild an, PowerState=standby, LEDs nur Leerlauf-Farbe). Die Video-Ebene entscheidet: liefert sie
+                    // ein Bild (rc=0) oder geschütztes Video (rc=-4), ist der Fernseher an - dann 10 s lang normal
+                    // weiter und erst danach wieder prüfen.
+                    if (powerIsOff)
+                    {
+                        if (DateTime.UtcNow >= _planeOnUntilUtc)
+                        {
+                            var pv = VideoPlaneCapture.Capture();
+                            if (pv.HasFrame || pv.Rc == -4)
+                            {
+                                if (DateTime.UtcNow - _planeOnUntilUtc > TimeSpan.FromSeconds(2))
+                                    L("power says standby, but the video plane has a picture (rc=" + pv.Rc + "): treating the panel as ON");
+                                _planeOnUntilUtc = DateTime.UtcNow.AddSeconds(10);
+                            }
+                        }
+                        if (DateTime.UtcNow < _planeOnUntilUtc) { powerIsOff = false; st.PowerState = "standby->plane_on"; }
+                    }
                     if (powerIsOff)
                     {
                         // Panel standby: there is nothing to capture, and hammering the capture API

@@ -173,7 +173,11 @@ namespace TizenAmbilight
             bool firstBlank = !_blankedForStall;
             _lastBlackoutUtc = DateTime.UtcNow;
             _blankedForStall = true;
-            string err = WledOutput.SendBlackout(cfg.WledIp, cfg.WledPort, cfg.LedCount);
+            byte[] black = WledOutput.BuildBlackout(cfg.LedCount);
+            // AmbiSync 1.6.5: auch per Bluetooth. Sonst bekam der ESP32 im Leerlauf nichts, trennte nach 4 s und der
+            // Fernseher verband sich endlos neu (gemessen: 326 Verbindungen in 54 min ohne Video).
+            if (BleLink.Wanted) BleLink.Offer(black, black.Length);
+            string err = WledOutput.Send(cfg.WledIp, cfg.WledPort, black);
             if (firstBlank)
             {
                 if (err == null) L(why);
