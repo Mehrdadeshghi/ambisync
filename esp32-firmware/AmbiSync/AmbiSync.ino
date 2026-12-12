@@ -141,7 +141,7 @@ const char *wlStatusName(int s) {
   }
 }
 
-#define FW_VERSION "1.6.20"
+#define FW_VERSION "1.6.22"
 
 // RMT-Speicher des Kanals (Symbole): mehr Puffer = weniger anfällig, wenn WLAN-Interrupts das Nachfüllen verzögern
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -825,7 +825,7 @@ void renderTask(void *) {
         // 1.6.19: zwischen den Bildern des Fernsehers über 1,5 Bildabstände gleiten (vorher fest 30 ms: bei 6-29
         // Bildern/s sprang die Farbe und stand dann still, "0101" statt fließend). Simulation: größter Sprung je
         // LED-Takt 41 -> 13, Verzögerung +170 ms. Bei Szenenwechsel weiter schnell.
-        t50 = sceneCut ? 40.0f : max(80.0f, min(400.0f, 1.5f * (float)frameIntervalMs));
+        t50 = 30.0f;   // 1.6.22: zurück auf 1.6.17 - schnell, responsiv (1.6.19 bis 400 ms war spürbar verzögert). Filtern macht der Ausreißer-Filter.
       } else {
         for (int i = 0; i < n * 3; i++) { est16[i] = want[i] * 16; pend[i] = 0; rawPrev[i] = want[i]; }
       }
@@ -1223,7 +1223,7 @@ void handleTvControl() {
   // 40 ms Wartezeit -> jeder Punkt nur ~1x pro Sekunde neu, die LEDs springen dann im Sekundentakt.
   // 10 Punkte mit 17 ms (gut eine Bildwechselzeit bei 60 Hz) sind ~5x schneller; die App verteilt sie auf alle LEDs.
   if (tokenInt(cfg.tvTokens, "pz", -1) < 0) body = body.length() ? body + ",pz=10" : String("pz=10");
-  if (tokenInt(cfg.tvTokens, "psleep", -99) == -99) body = body.length() ? body + ",psleep=17" : String("psleep=17");
+  if (tokenInt(cfg.tvTokens, "psleep", -99) == -99) body = body.length() ? body + ",psleep=6" : String("psleep=6");
   if (tokenInt(cfg.tvTokens, "stale", -1) < 0) body = body.length() ? body + ",stale=60000" : String("stale=60000");
   // Bluetooth-Test: TV-App soll die Farben per Bluetooth schicken (Adresse als Zahl, Tokens sind nur Zahlen)
   if (tokenInt(cfg.tvTokens, "ble", -1) < 0) {
