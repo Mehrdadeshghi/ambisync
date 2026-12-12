@@ -141,7 +141,7 @@ const char *wlStatusName(int s) {
   }
 }
 
-#define FW_VERSION "1.6.22"
+#define FW_VERSION "1.6.23"
 
 // RMT-Speicher des Kanals (Symbole): mehr Puffer = weniger anfällig, wenn WLAN-Interrupts das Nachfüllen verzögern
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -1997,7 +1997,13 @@ void loop() {
   static uint8_t apBssid[6]; static int apChan = 0;
   bool bleFeeding = bleConnected && millis() - bleLastDataAt < 3000;
   static bool autoRc = true;
-  if (autoRc == bleFeeding) { autoRc = !bleFeeding; WiFi.setAutoReconnect(autoRc); }
+  if (autoRc == bleFeeding) {
+    autoRc = !bleFeeding; WiFi.setAutoReconnect(autoRc);
+    // 1.6.23: beim Abspielen (Bluetooth liefert Bilder) tieferer WLAN-Schlaf -> Bluetooth bekommt längere
+    // Funk-Fenster, weniger "Schreiben abgelehnt" und weniger Stocken. Ohne Bluetooth-Daten wieder leichter
+    // Schlaf, damit WLAN (Status/OTA) reaktiv bleibt.
+    if (cfg.ble && AMBI_BLE) WiFi.setSleep(bleFeeding ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM);
+  }
   if (!apMode && WiFi.status() != WL_CONNECTED) {
     uint32_t now = millis();
     if (!lostSince) { lostSince = now; lastKick = now; LOG("WLAN: Verbindung weg (%s)%s", wlStatusName(WiFi.status()), bleFeeding ? " – Bluetooth läuft, neuer Versuch erst in 30 s" : ""); }
