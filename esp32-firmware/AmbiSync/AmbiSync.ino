@@ -141,7 +141,7 @@ const char *wlStatusName(int s) {
   }
 }
 
-#define FW_VERSION "1.6.23"
+#define FW_VERSION "1.6.24"
 
 // RMT-Speicher des Kanals (Symbole): mehr Puffer = weniger anfällig, wenn WLAN-Interrupts das Nachfüllen verzögern
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -1999,10 +1999,10 @@ void loop() {
   static bool autoRc = true;
   if (autoRc == bleFeeding) {
     autoRc = !bleFeeding; WiFi.setAutoReconnect(autoRc);
-    // 1.6.23: beim Abspielen (Bluetooth liefert Bilder) tieferer WLAN-Schlaf -> Bluetooth bekommt längere
-    // Funk-Fenster, weniger "Schreiben abgelehnt" und weniger Stocken. Ohne Bluetooth-Daten wieder leichter
-    // Schlaf, damit WLAN (Status/OTA) reaktiv bleibt.
-    if (cfg.ble && AMBI_BLE) WiFi.setSleep(bleFeeding ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM);
+    // 1.6.24: MAX_MODEM beim Abspielen zurueckgenommen. Es gab Bluetooth minimal mehr Durchsatz, bremste
+    // aber die WLAN-Steuerabfrage der TV-App (alle 250 ms) und Status/OTA aus (bei -75 dBm kaum erreichbar).
+    // Gemessene End-zu-End-Verzoegerung war ~0 ms, der Durchsatz also nicht das Problem. Immer MIN_MODEM.
+    if (cfg.ble && AMBI_BLE) WiFi.setSleep(WIFI_PS_MIN_MODEM);
   }
   if (!apMode && WiFi.status() != WL_CONNECTED) {
     uint32_t now = millis();
