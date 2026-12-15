@@ -39,12 +39,14 @@ Die Weboberfläche des ESP32 zeigt unter „Fernseher-App“, was auf dem Fernse
 | TV-App | **AmbiSync 1.6.11** (Release `v1.6.11`) |
 | ESP32-Firmware | **1.6.26** |
 | LEDs | 251 × WS2812B an GPIO 16, Start rechts, Bluetooth als Farbweg |
+| ESP-Einstellung LED-Gamma | `lgam=18` (Gamma 1.8; vorher 2.2 – Dunkelrot war fast aus) |
 | TV-Einstellungen (Feld `tv` der ESP-Konfiguration) | `ui=0,map=124,rev=1,gamma=1.0,sat=1.5,spatial=0.25,pz=20,psleep=6,psat=1.6,peak=600` |
 
 Hinweise dazu:
 - `sat` wirkt auf die Video-Ebene, `psat` auf die Ersatzquelle `ppi` (DRM-Inhalte, `vplane rc=-4`). `peak=600` hält helle gelbe/blaue Stellen farbig statt weiß.
 - Nach dem Aufwachen aus Standby die App einmal aus der App-Liste öffnen (`on-boot` greift nur beim Kaltstart).
-- Rollback auf den Stand davor: `sat=1.0`, `peak=203`.
+- `lgam=18` hebt dunkle Töne an, damit Dunkelrot sichtbar bleibt (wichtig mit `peak=600`, das alles etwas abdunkelt).
+- Rollback auf den Stand davor: `sat=1.0`, `peak=203`, `lgam=22`.
 
 ---
 
