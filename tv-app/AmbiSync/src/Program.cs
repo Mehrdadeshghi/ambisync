@@ -74,7 +74,7 @@ namespace TizenAmbilight
         public const string AppId = "de.mehrdad.AmbiSync";
         // Bump this whenever behaviour changes. It sat at "v3" through the HDR decode, the BT.2020->709
         // gamut map and the adaptive tone curve, which made build identification useless in telemetry.
-        public const string Version = "ambisync-1.6.10 (base TizenAmbilight v6)";
+        public const string Version = "ambisync-1.6.11 (base TizenAmbilight v6)";
 
         // ---- failure handling ----
         const int FailSleepMs = 200;                     // pause after a frame-less iteration
@@ -578,6 +578,7 @@ namespace TizenAmbilight
                             NoteGoodFrame();
                             st.PpiFrames++; st.PpiWindow++;
                             NoteContentPpi(_ppiRaw, st);
+                            Colors.Saturate(_ppiRaw, cfg.PpiSaturation);   // 1.6.11: ppi ist Blockmittel -> blass; Video-Ebene saettigt in ExtractYuv
                             // adaptive tone curve: the same median-luma -> gamma control as the plane path,
                             // fed from the per-zone luma (the sampler has no luma plane to histogram)
                             _lastMedianCode = PpiMedianCode(_ppiRaw);

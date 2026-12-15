@@ -417,6 +417,23 @@ namespace TizenAmbilight
             }
         }
 
+        /// <summary>AmbiSync 1.6.11: Saettigung fuer die Ersatzquelle (ppi). ppi liefert Blockmittelwerte, die
+        /// Nachbarfarben mischen (orange Saeule + blauer Himmel = blasses Lachs/Pink); die Video-Ebene gleicht das
+        /// in ExtractYuv mit `saturation` aus, ppi bekam bisher nichts. Chroma um die Luma (BT.601) spreizen,
+        /// Farbton bleibt. sat 1 = aus.</summary>
+        public static void Saturate(ZoneColors c, double sat)
+        {
+            if (c == null || sat == 1.0) return;
+            for (int i = 0; i < c.Count; i++)
+            {
+                double r = c.R[i], g = c.G[i], b = c.B[i];
+                double l = 0.299 * r + 0.587 * g + 0.114 * b;
+                c.R[i] = (byte)Math.Max(0.0, Math.Min(255.0, l + (r - l) * sat + 0.5));
+                c.G[i] = (byte)Math.Max(0.0, Math.Min(255.0, l + (g - l) * sat + 0.5));
+                c.B[i] = (byte)Math.Max(0.0, Math.Min(255.0, l + (b - l) * sat + 0.5));
+            }
+        }
+
         /// <summary>Blend each zone with its two NEIGHBOURS ALONG THE PERIMETER.
         ///
         /// The zones are already in ring order (top L->R, right, bottom R->L, left), so a ring blur

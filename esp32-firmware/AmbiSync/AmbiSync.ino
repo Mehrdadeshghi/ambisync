@@ -39,6 +39,7 @@
 #include <NimBLEDevice.h>
 #include <esp_mac.h>
 #include <esp_bt.h>
+#include "esp_coexist.h"
 #endif
 static volatile bool bleConnected = false;
 static volatile uint16_t bleMtu = 0;      // ausgehandelte MTU (0 = noch keine)
@@ -141,7 +142,7 @@ const char *wlStatusName(int s) {
   }
 }
 
-#define FW_VERSION "1.6.24"
+#define FW_VERSION "1.6.26"
 
 // RMT-Speicher des Kanals (Symbole): mehr Puffer = weniger anfällig, wenn WLAN-Interrupts das Nachfüllen verzögern
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -1003,7 +1004,7 @@ String sanitizeTokens(const String &in) {
         if (ok) {
           // Positivliste: nur Einstellungen, die die TV-App kennt und die nichts außer Farben beeinflussen
           static const char *ALLOWED[] = {"map", "rev", "test", "leds", "alpha", "gain", "gamma", "sat", "hdr", "gamut",
-                                          "zs", "fps", "ag", "gmin", "gmax", "atau", "ppibars", "psleep", "pz", "peak",
+                                          "zs", "fps", "ag", "gmin", "gmax", "atau", "ppibars", "psleep", "pz", "psat", "peak",
                                           "black", "afast", "acut", "spatial", "bars", "barhold", "brows", "bthr", "punch", "floor",
                                           "stale", "stalevel", "ui", "uifps", "uithr", "uistale"};
           String k = t.substring(0, eq);
@@ -2003,6 +2004,10 @@ void loop() {
     // aber die WLAN-Steuerabfrage der TV-App (alle 250 ms) und Status/OTA aus (bei -75 dBm kaum erreichbar).
     // Gemessene End-zu-End-Verzoegerung war ~0 ms, der Durchsatz also nicht das Problem. Immer MIN_MODEM.
     if (cfg.ble && AMBI_BLE) WiFi.setSleep(WIFI_PS_MIN_MODEM);
+    // 1.6.25: Koexistenz-Vorrang. Bei schwachem WLAN (-76 dBm) stiehlt das WLAN-Wiederholen dem Bluetooth
+    // Antennenzeit -> Farben ruckeln (rtfps 5-27). PREFER_BT gibt Bluetooth beim Abspielen RF-Vorrang; WLAN
+    // (nur Status/Steuerung/OTA) tritt zurueck. Ohne Bluetooth-Daten wieder BALANCE, damit WLAN reaktiv ist.
+    if (cfg.ble && AMBI_BLE) esp_coex_preference_set(bleFeeding ? ESP_COEX_PREFER_BT : ESP_COEX_PREFER_BALANCE);
   }
   if (!apMode && WiFi.status() != WL_CONNECTED) {
     uint32_t now = millis();
@@ -2027,6 +2032,7 @@ void loop() {
   if (lostSince && WiFi.status() == WL_CONNECTED) {
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
     LOG("WLAN: wieder da nach %u s – IP %s, Signal %d dBm", (unsigned)((millis() - lostSince) / 1000), WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
+    if (cfg.ble && AMBI_BLE && bleFeeding) esp_coex_preference_set(ESP_COEX_PREFER_BT);   // Reconnect setzt die Koexistenz zurueck
     lostSince = 0;
   }
   delay(2);
