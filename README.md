@@ -39,6 +39,8 @@ Die Weboberfläche des ESP32 zeigt unter „Fernseher-App“, was auf dem Fernse
 | TV-App | **AmbiSync 1.6.11** (Release `v1.6.11`) |
 | ESP32-Firmware | **1.6.26** |
 | LEDs | 251 × WS2812B an GPIO 16, Start rechts, Bluetooth als Farbweg |
+| LED-Netzteil / Stromlimit | 5,1 V / 3,0 A → `maxmA=2500` (vorher 5000 = Netzteil überlastet). Größeres Netzteil (5 V / 10 A) → `maxmA` ≈ 8500 |
+| ESP-Stromversorgung | USB des Fernsehers (ESP startet bei jedem Aus/Ein neu); GND von LED-Netzteil und ESP verbunden |
 | ESP-Einstellung LED-Gamma | `lgam=18` (Gamma 1.8; vorher 2.2 – Dunkelrot war fast aus) |
 | TV-Einstellungen (Feld `tv` der ESP-Konfiguration) | `ui=0,map=124,rev=1,gamma=1.0,sat=1.5,spatial=0.25,pz=20,psleep=6,psat=1.6,peak=600` |
 
