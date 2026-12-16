@@ -456,8 +456,11 @@ namespace TizenAmbilight
                 double den = c2 - c3 * Nm;
                 double nits = den > 1e-9 ? 10000.0 * Math.Pow(num / den, 1.0 / m1) : 0.0;
                 double x = nits / refNits;
-                // Above the 203-nit reference we clip. Further highlight tone-mapping is taste and
-                // belongs downstream, not inside the transfer function.
+                // AmbiSync 1.6.12: weiche Schulter statt hartem Abschnitt an der Referenz (Reinhard-artig ab 75 %,
+                // Steigung 1 am Knie, strebt gegen 1). Vorher landete alles ueber 203 Nits bei 255 - helle
+                // Flaechen verloren Abstufung und Farbe. Dunkle und mittlere Toene bleiben unveraendert.
+                const double knee = 0.75;
+                if (x > knee) { double d = x - knee; x = knee + d / (1.0 + d / (1.0 - knee)); }
                 double outp = x <= 0.0 ? 0.0 : 255.0 * Math.Pow(x, 1.0 / 2.4);
                 if (outp > 255.0) outp = 255.0;
                 t[code] = (byte)(outp + 0.5);
@@ -520,9 +523,14 @@ namespace TizenAmbilight
                 else
                 {
                     double k = T[Clamp255(L0)] / L0;
-                    R = Clamp255(R0 * k);
-                    G = Clamp255(G0 * k);
-                    B = Clamp255(B0 * k);
+                    double rr = R0 * k, gg = G0 * k, bb = B0 * k;
+                    // 1.6.12: Verhaeltnis erhalten statt Kanal fuer Kanal bei 255 abschneiden - sonst liefen
+                    // R und G hellgelber/hellblauer Flaechen beide auf 255 und die Farbe wurde weiss.
+                    double mx = Math.Max(rr, Math.Max(gg, bb));
+                    if (mx > 255.0) { double sc = 255.0 / mx; rr *= sc; gg *= sc; bb *= sc; }
+                    R = Clamp255(rr);
+                    G = Clamp255(gg);
+                    B = Clamp255(bb);
                 }
 
                 if (gamut709) ApplyGamut709(ref R, ref G, ref B);
