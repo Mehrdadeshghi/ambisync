@@ -40,6 +40,26 @@
 #include <esp_mac.h>
 #include <esp_bt.h>
 #include "esp_coexist.h"
+#include "esp_wifi.h"
+
+// 1.6.27: WLAN nur per WPA2 anmelden. Bei WPA2+WPA3-Routern waehlt der ESP sonst WPA3 (SAE). Diese Anmeldung
+// lief bei schwachem WLAN staendig neu und stuerzte mit aktivem Bluetooth im WLAN-Stack ab (gemessen:
+// BTC_TASK, assert xQueueSemaphoreTake, Backtrace sae_derive_keys / resend_eapol_handle) -> Neustart.
+// WPA3 verlangt PMF; ohne PMF-Faehigkeit nimmt der ESP im Uebergangsmodus WPA2. Gilt auch fuer Auto-Reconnect.
+// Rueckfall: klappt WPA2 dreimal nicht (z. B. Router nur WPA3), jeder zweite Versuch wieder mit WPA3.
+static uint8_t wifiFailBegins = 0;
+static void wifiBegin(const char *ssid, const char *pass, int32_t chan = 0, const uint8_t *bssid = nullptr) {
+  bool allowWpa3 = wifiFailBegins >= 3 && (wifiFailBegins & 1);
+  if (wifiFailBegins < 250) wifiFailBegins++;
+  WiFi.begin(ssid, pass, chan, bssid, false);
+  wifi_config_t c;
+  if (!allowWpa3 && esp_wifi_get_config(WIFI_IF_STA, &c) == ESP_OK) {
+    c.sta.pmf_cfg.capable = false;
+    c.sta.pmf_cfg.required = false;
+    esp_wifi_set_config(WIFI_IF_STA, &c);
+  }
+  esp_wifi_connect();
+}
 #endif
 static volatile bool bleConnected = false;
 static volatile uint16_t bleMtu = 0;      // ausgehandelte MTU (0 = noch keine)
@@ -142,7 +162,7 @@ const char *wlStatusName(int s) {
   }
 }
 
-#define FW_VERSION "1.6.26"
+#define FW_VERSION "1.6.28"
 
 // RMT-Speicher des Kanals (Symbole): mehr Puffer = weniger anfällig, wenn WLAN-Interrupts das Nachfüllen verzögern
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -357,6 +377,9 @@ static char tvStatusBuf[1401];
 static volatile uint32_t tvStatusMs = 0;
 static volatile uint32_t tvIpNum = 0;
 static volatile bool tvPpi = false;   // TV-App nutzt die Ersatzquelle (Samsung-Farbmessung, DRM): wenige, verrauschte Messpunkte
+// 1.6.28: Modus kommt mit jedem Farbpaket (Timeout-Byte, Bit7 = Flags gueltig, Bit6 = ppi). Das WLAN-Statuspaket
+// war bei schwachem WLAN bis 71 s alt -> der ESP filterte im falschen Modus (alte Farben hingen / Rauschen sprang).
+static volatile uint32_t tvModeInBandMs = 0;
 static portMUX_TYPE tvMux = portMUX_INITIALIZER_UNLOCKED;
 
 // Ausgabe-Statistik
@@ -576,6 +599,7 @@ void handleRealtime(const uint8_t *d, size_t n, const IPAddress &srcIp, bool via
   if (n < 2) return;
   struct PktSrc { IPAddress ip; bool ble; IPAddress remoteIP() const { return ip; } } pkt{srcIp, viaBle};
   uint8_t proto = d[0], tmo = d[1];
+  if (tmo & 0x80) { tvPpi = (tmo & 0x40) != 0; tvModeInBandMs = millis() | 1; tmo &= 0x3F; if (!tmo) tmo = 1; }
   switch (proto) {
     case 1: {  // WARLS: [1, t, (idx, r, g, b)*]
       portENTER_CRITICAL(&frameMux);
@@ -660,7 +684,8 @@ void onTvStatus(AsyncUDPPacket &pkt) {
   tvIpNum = (uint32_t)pkt.remoteIP();
   portEXIT_CRITICAL(&tvMux);
   static const char PPI[] = "\"backend\":\"ppi";
-  tvPpi = memmem(pkt.data(), n, PPI, sizeof(PPI) - 1) != nullptr;
+  // nur wenn die App den Modus nicht im Farbpaket mitschickt (alte App-Version)
+  if (!tvModeInBandMs || millis() - tvModeInBandMs > 5000) tvPpi = memmem(pkt.data(), n, PPI, sizeof(PPI) - 1) != nullptr;
 }
 
 // Antwort auf "AMBISYNC-DISCOVER": "AMBISYNC 1 leds=<n> port=21324"
@@ -1355,7 +1380,7 @@ int doScan() {
   if (n < 0) LOG("WLAN-Suche FEHLGESCHLAGEN (Code %d) nach %u ms", n, (unsigned)(millis() - t0));
   else { LOG("WLAN-Suche fertig nach %u ms", (unsigned)(millis() - t0)); buildScan(n); }
   WiFi.scanDelete();
-  if (paused) { LOG("WLAN: Heim-WLAN \"%s\" wird weiter versucht", cfg.ssid.c_str()); WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str()); }
+  if (paused) { LOG("WLAN: Heim-WLAN \"%s\" wird weiter versucht", cfg.ssid.c_str()); wifiBegin(cfg.ssid.c_str(), cfg.pass.c_str()); }
   return n;
 }
 
@@ -1542,7 +1567,7 @@ void startAp() {
   if (cfg.ssid.length()) {
     // WLAN ist eingerichtet, aber (noch) nicht erreichbar, z. B. Router startet nach Stromausfall:
     // Einrichtungs-WLAN öffnen UND weiter das Heim-WLAN versuchen.
-    WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+    wifiBegin(cfg.ssid.c_str(), cfg.pass.c_str());
     WiFi.setAutoReconnect(true);
   }
   WiFi.softAP(AP_SSID, AP_PASS);
@@ -1568,7 +1593,7 @@ bool tryWifi(const String &ssid, const String &pass) {
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
   WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   WiFi.setTxPower(WIFI_POWER_19_5dBm);   // volle Sendeleistung schon beim Verbinden (Hardware-Maximum)
-  WiFi.begin(ssid.c_str(), pass.c_str());
+  wifiBegin(ssid.c_str(), pass.c_str());
   LOG("WLAN: verbinde mit \"%s\" (max. 20 s) ...", ssid.c_str());
   uint32_t t0 = millis();
   int last = -1;
@@ -2009,6 +2034,7 @@ void loop() {
     // (nur Status/Steuerung/OTA) tritt zurueck. Ohne Bluetooth-Daten wieder BALANCE, damit WLAN reaktiv ist.
     if (cfg.ble && AMBI_BLE) esp_coex_preference_set(bleFeeding ? ESP_COEX_PREFER_BT : ESP_COEX_PREFER_BALANCE);
   }
+  if (WiFi.status() == WL_CONNECTED) wifiFailBegins = 0;   // 1.6.27: Anmeldung klappt -> wieder WPA2 zuerst
   if (!apMode && WiFi.status() != WL_CONNECTED) {
     uint32_t now = millis();
     if (!lostSince) { lostSince = now; lastKick = now; LOG("WLAN: Verbindung weg (%s)%s", wlStatusName(WiFi.status()), bleFeeding ? " – Bluetooth läuft, neuer Versuch erst in 30 s" : ""); }
@@ -2021,8 +2047,8 @@ void loop() {
       // 1.6.20: jedes 2. Mal ohne festen Zugangspunkt (mit Suche): nur am gemerkten Zugangspunkt blieb der ESP32
       // über 8 min aus dem WLAN, wenn der Router dort ablehnte (NOT_AUTHED / AUTH_EXPIRE)
       static uint8_t kicks = 0;
-      if (bleFeeding && apChan && (++kicks & 1)) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str(), apChan, apBssid);
-      else WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+      if (bleFeeding && apChan && (++kicks & 1)) wifiBegin(cfg.ssid.c_str(), cfg.pass.c_str(), apChan, apBssid);
+      else wifiBegin(cfg.ssid.c_str(), cfg.pass.c_str());
     }
     // nicht neu starten, solange der Fernseher per Bluetooth verbunden ist (das würde die Farben unterbrechen)
     if (now - lostSince > 120000 && !bleConnected) { LOG("WLAN seit 2 min weg – Neustart"); delay(200); ESP.restart(); }

@@ -74,7 +74,7 @@ namespace TizenAmbilight
         public const string AppId = "de.mehrdad.AmbiSync";
         // Bump this whenever behaviour changes. It sat at "v3" through the HDR decode, the BT.2020->709
         // gamut map and the adaptive tone curve, which made build identification useless in telemetry.
-        public const string Version = "ambisync-1.6.12 (base TizenAmbilight v6)";
+        public const string Version = "ambisync-1.6.13 (base TizenAmbilight v6)";
 
         // ---- failure handling ----
         const int FailSleepMs = 200;                     // pause after a frame-less iteration
@@ -955,7 +955,11 @@ namespace TizenAmbilight
                                         Math.Round(_adaptGamma / 0.05) * 0.05))
                             : cfg.Gamma;
 
-                        byte[] payload = WledOutput.BuildDrgbMapped(toSend, (byte)cfg.WledTimeout,
+                        // 1.6.13: Modus im Timeout-Byte mitschicken (Bit7 = Flags gueltig, Bit6 = ppi), damit der ESP ihn nicht
+                        // nur aus dem WLAN-Statuspaket kennt (das war bei schwachem WLAN bis 71 s alt).
+                        byte tmoFlags = (byte)(Math.Max(1, Math.Min(63, cfg.WledTimeout)) | 0x80 |
+                                               ((st.BackendActive ?? "").StartsWith("ppi", StringComparison.Ordinal) ? 0x40 : 0));
+                        byte[] payload = WledOutput.BuildDrgbMapped(toSend, tmoFlags,
                                                                     cfg.Gain * punchGain * staleDim,
                                                                     effGamma,
                                                                     // Schwarzwert 12 ist für die HDR-Video-Ebene abgestimmt; die Ersatzquelle liefert
