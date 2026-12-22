@@ -31,23 +31,24 @@ Samsung-TV (Tizen 9)                                   ESP32 + LED-Streifen
 
 Die Weboberfläche des ESP32 zeigt unter „Fernseher-App“, was auf dem Fernseher passiert. Darüber lässt sich der erste Test auswerten, ohne den Fernseher anzuschließen.
 
-### Bewährte Kombination (16.12.2026, im Alltag geprüft, zuletzt aktualisiert mit App 1.6.12)
+### Bewährte Kombination (16.12.2026, im Alltag geprüft, zuletzt aktualisiert mit App 1.6.13 / Firmware 1.6.29, 22.12.2026)
 
 | Teil | Version / Wert |
 |---|---|
 | Fernseher | Samsung GQ65Q7FAAUXZG (`25_RSL_QTV_T10`), Tizen 10.0, Samsung-Firmware 2103 |
-| TV-App | **AmbiSync 1.6.12** (Release `v1.6.12`) – Tone-Mapping mit Farbton-Erhalt |
-| ESP32-Firmware | **1.6.26** |
+| TV-App | **AmbiSync 1.6.13** (Release `v1.6.13`) – Modus im Farbpaket, Tone-Mapping mit Farbton-Erhalt |
+| ESP32-Firmware | **1.6.29** (WPA2-Anmeldung, kein BSSID-Absturz, Modus aus dem Farbpaket) |
 | LEDs | 251 × WS2812B an GPIO 16, Start rechts, Bluetooth als Farbweg |
 | LED-Netzteil / Stromlimit | 5,1 V / 3,0 A → `maxmA=2500` (vorher 5000 = Netzteil überlastet). Größeres Netzteil (5 V / 10 A) → `maxmA` ≈ 8500 |
 | ESP-Stromversorgung | USB des Fernsehers (ESP startet bei jedem Aus/Ein neu); GND von LED-Netzteil und ESP verbunden |
 | ESP-Einstellung Dithering | `dither=0` (Flacker-Filter; mit `dither=1` flackerten dunkle Farben) |
 | ESP-Einstellung LED-Gamma | `lgam=18` (Gamma 1.8; vorher 2.2 – Dunkelrot war fast aus) |
-| TV-Einstellungen (Feld `tv` der ESP-Konfiguration) | `ui=0,map=124,rev=1,gamma=1.0,sat=1.5,spatial=0.25,pz=20,psleep=6,psat=1.6,peak=203,black=12` |
+| TV-Einstellungen (Feld `tv` der ESP-Konfiguration) | `ui=0,map=124,rev=1,gamma=1.0,sat=1.5,spatial=0.25,pz=20,psleep=6,psat=1.6,peak=203,black=12,ppibars=0` |
 
 Hinweise dazu:
 - `sat` wirkt auf die Video-Ebene, `psat` auf die Ersatzquelle `ppi` (DRM-Inhalte, `vplane rc=-4`).
 - Helle gelbe/blaue Stellen bleiben ab App 1.6.12 farbig (weiche Schulter + Farbton-Erhalt). `peak` bleibt 203 – höhere Werte (600) drückten Dunkelrot unter den Schwarzwert.
+- `ppibars=0`: Balkenerkennung der Ersatzquelle aus. Sie meldete in 98 min 68-mal falsche Balken und schob die Messpunkte ins Bild (falsche Farben an der falschen Seite).
 - Nach dem Aufwachen aus Standby die App einmal aus der App-Liste öffnen (`on-boot` greift nur beim Kaltstart).
 - `lgam=18` hebt dunkle Töne an, damit Dunkelrot sichtbar bleibt.
 - Rollback auf den Stand davor: `sat=1.0`, `peak=203`, `lgam=22`.

@@ -162,7 +162,7 @@ const char *wlStatusName(int s) {
   }
 }
 
-#define FW_VERSION "1.6.28"
+#define FW_VERSION "1.6.29"
 
 // RMT-Speicher des Kanals (Symbole): mehr Puffer = weniger anfällig, wenn WLAN-Interrupts das Nachfüllen verzögern
 #if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -2053,7 +2053,9 @@ void loop() {
     // nicht neu starten, solange der Fernseher per Bluetooth verbunden ist (das würde die Farben unterbrechen)
     if (now - lostSince > 120000 && !bleConnected) { LOG("WLAN seit 2 min weg – Neustart"); delay(200); ESP.restart(); }
   } else if (WiFi.status() == WL_CONNECTED && (lostSince || !apChan)) {
-    memcpy(apBssid, WiFi.BSSID(), 6); apChan = WiFi.channel();   // Zugangspunkt für schnelles Neuverbinden merken
+    // 1.6.29: BSSID() ist kurz nach dem Verbinden manchmal NULL -> memcpy(NULL) stuerzte ab (loopTask, vaddr 0x0)
+    const uint8_t *bs = WiFi.BSSID();
+    if (bs) { memcpy(apBssid, bs, 6); apChan = WiFi.channel(); }   // Zugangspunkt für schnelles Neuverbinden merken
   }
   if (lostSince && WiFi.status() == WL_CONNECTED) {
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
