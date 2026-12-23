@@ -31,12 +31,12 @@ Samsung-TV (Tizen 9)                                   ESP32 + LED-Streifen
 
 Die Weboberfläche des ESP32 zeigt unter „Fernseher-App“, was auf dem Fernseher passiert. Darüber lässt sich der erste Test auswerten, ohne den Fernseher anzuschließen.
 
-### Bewährte Kombination (16.12.2026, im Alltag geprüft, zuletzt aktualisiert mit App 1.6.13 / Firmware 1.6.29, 22.12.2026)
+### Bewährte Kombination (16.12.2026, im Alltag geprüft, zuletzt aktualisiert mit App 1.6.14 / Firmware 1.6.29, 23.12.2026)
 
 | Teil | Version / Wert |
 |---|---|
 | Fernseher | Samsung GQ65Q7FAAUXZG (`25_RSL_QTV_T10`), Tizen 10.0, Samsung-Firmware 2103 |
-| TV-App | **AmbiSync 1.6.13** (Release `v1.6.13`) – Modus im Farbpaket, Tone-Mapping mit Farbton-Erhalt |
+| TV-App | **AmbiSync 1.6.14** (Release `v1.6.14`) – Modus im Farbpaket, Tone-Mapping mit Farbton-Erhalt, Messfläche wird alle 5 s neu abgefragt (übersteht Kaltstart nach Stromausfall) |
 | ESP32-Firmware | **1.6.29** (WPA2-Anmeldung, kein BSSID-Absturz, Modus aus dem Farbpaket) |
 | LEDs | 251 × WS2812B an GPIO 16, Start rechts, Bluetooth als Farbweg |
 | LED-Netzteil / Stromlimit | 5,1 V / 3,0 A → `maxmA=2500` (vorher 5000 = Netzteil überlastet). Größeres Netzteil (5 V / 10 A) → `maxmA` ≈ 8500 |

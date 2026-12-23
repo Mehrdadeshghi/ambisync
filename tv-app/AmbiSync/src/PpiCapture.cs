@@ -341,8 +341,45 @@ namespace TizenAmbilight
             }
         }
 
+        // AmbiSync 1.6.14: Messflaeche regelmaessig neu abfragen. Init liest sie nur einmal; nach einem
+        // Kaltstart (Strom hart weg, z. B. Smart-Steckdose) kann der TV beim App-Start noch eine andere
+        // Groesse melden -> alle Messpunkte saessen bis zum App-Neustart an falschen Stellen.
+        public static long CondChanges;
+        public static volatile string CondLastChange = "";
+        static long _condCheckTs;
+        const int CondRecheckMs = 5000;
+
+        static void RecheckCondition()
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (_condCheckTs != 0 && (now - _condCheckTs) * 1000 / Stopwatch.Frequency < CondRecheckMs) return;
+            _condCheckTs = now;
+            Marshal.Copy(_zero, 0, _condBuf, BufBytes);
+            int rc = _cond(_condBuf);
+            int slots = Marshal.ReadInt32(_condBuf, 0), bw = Marshal.ReadInt32(_condBuf, 4), bh = Marshal.ReadInt32(_condBuf, 8);
+            int sl = Marshal.ReadInt32(_condBuf, 12), fw = Marshal.ReadInt32(_condBuf, 16), fh = Marshal.ReadInt32(_condBuf, 20);
+            // implausible Antwort (z. B. waehrend der TV umschaltet): alte Werte behalten
+            if (rc < 0 || slots <= 0 || fw <= 0 || fh <= 0 || bw <= 0 || bh <= 0 || bw >= fw || bh >= fh) return;
+            if (slots > MaxSlots) slots = MaxSlots;
+            if (slots == Slots && bw == BlockW && bh == BlockH && fw == FullW && fh == FullH) return;
+            string note = "full " + FullW + "x" + FullH + "->" + fw + "x" + fh + " block " + BlockW + "x" + BlockH +
+                          "->" + bw + "x" + bh + " slots " + Slots + "->" + slots;
+            lock (_lock)
+            {
+                Slots = slots; BlockW = bw; BlockH = bh; FullW = fw; FullH = fh; CondRc = rc;
+                SleepMsReported = sl; SleepMs = Math.Max(MinSettleMs, Math.Min(MaxSettleMs, sl));
+                Place(); _rebuild = true;
+                // alte Messwerte stammen von falschen Stellen: verwerfen
+                if (_have != null) Array.Clear(_have, 0, _have.Length);
+                _ringVal = null; _ringHave = null;
+            }
+            Interlocked.Increment(ref CondChanges);
+            CondLastChange = note;
+        }
+
         static void Step()
         {
+            RecheckCondition();
             if (_rebuild || _pz != EffectivePz()) RebuildMeasured();
 
             // one-shot tasks, between batches
@@ -818,6 +855,8 @@ namespace TizenAmbilight
                 { "cond_block", BlockW + "x" + BlockH },
                 { "cond_sleep_ms", (long)SleepMsReported },
                 { "cond_full", FullW + "x" + FullH },
+                { "cond_changes", Interlocked.Read(ref CondChanges) },
+                { "cond_last_change", CondLastChange },
                 { "cond_extra", CondExtra6 + "," + CondExtra7 },
                 { "thread_sleep1_ms", Math.Round(Sleep1Ms, 2) },
                 { "settle_used_ms", (long)EffectiveSleepMs },

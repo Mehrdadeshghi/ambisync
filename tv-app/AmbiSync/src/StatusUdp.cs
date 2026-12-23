@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 
 namespace TizenAmbilight
 {
@@ -68,6 +69,8 @@ namespace TizenAmbilight
                     Num(sb, "pz", PpiCapture.PzRequested); sb.Append(',');
                     Num(sb, "settle", PpiCapture.EffectiveSleepMs); sb.Append(',');
                     Num(sb, "ringMs", Math.Round(PpiCapture.RingMs)); sb.Append(',');
+                    Str(sb, "full", PpiCapture.FullW + "x" + PpiCapture.FullH); sb.Append(',');
+                    Num(sb, "cc", Interlocked.Read(ref PpiCapture.CondChanges)); sb.Append(',');
                     Str(sb, "bars", PpiCapture.BarsShort()); sb.Append("},");
                     sb.Append("\"ui\":{");
                     Str(sb, "mode", UiOverlay.ModeName(UiOverlay.Mode)); sb.Append(',');
