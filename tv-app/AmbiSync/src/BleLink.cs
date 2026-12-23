@@ -31,6 +31,7 @@ namespace TizenAmbilight
         public static volatile string State = "off";   // off | connecting | connected | failed
         public static volatile string Err = "";
         public static int Mtu;
+        static DateTime _connUtc;
         public static long Frames, Writes, Fails, Connects;
         public static double LastFrameMs, Fps;
 
@@ -148,6 +149,7 @@ namespace TizenAmbilight
                             continue;
                         }
                         _tx = tx; Mtu = tx.Mtu; Connects++; Err = ""; failRun = 0;
+                        _connUtc = DateTime.UtcNow;
                         State = "connected"; _lastOkUtc = DateTime.UtcNow;
                         Ambilight.L("bluetooth: verbunden in " + sw.ElapsedMilliseconds + " ms, MTU " + Mtu);
                     }
@@ -162,6 +164,14 @@ namespace TizenAmbilight
                     }
                     var fsw = Stopwatch.StartNew();
                     bool ok = true;
+                    if (Mtu <= 23) Mtu = _tx.Mtu;   // 1.6.15: spaet ausgehandelte MTU uebernehmen
+                    if (Mtu <= 23 && (DateTime.UtcNow - _connUtc).TotalSeconds > 15)
+                    {
+                        // mit 20-Byte-Stuecken schafft die Verbindung nur ~2 Bilder/s: neu verbinden statt so weiterlaufen
+                        Ambilight.L("bluetooth: MTU nach 15 s immer noch 23, verbinde neu");
+                        CloseTx("MTU 23"); State = "failed"; nextTry = DateTime.UtcNow.AddSeconds(2);
+                        continue;
+                    }
                     foreach (var chunk in Chunks(frame, frameLen, Math.Max(20, Mtu - 3)))
                     {
                         string werr;

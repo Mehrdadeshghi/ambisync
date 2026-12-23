@@ -27,7 +27,23 @@ namespace TizenAmbilight
         int _mtu = 23;
         string _mac;
 
-        public int Mtu { get { return _mtu; } }
+        long _mtuPollTs;
+        // 1.6.15: Die MTU-Bestaetigung kommt manchmal erst nach den 2 s in Connect (ESP meldet 515, App blieb bei 23
+        // -> 20-Byte-Stuecke, ~2 Bilder/s). Solange 23: hoechstens 1x pro Sekunde nachfragen, ggf. erneut anfordern.
+        public int Mtu
+        {
+            get
+            {
+                if (_mtu > 23 || _client == null || !_connected) return _mtu;
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (_mtuPollTs != 0 && now - _mtuPollTs < System.Diagnostics.Stopwatch.Frequency) return _mtu;
+                bool first = _mtuPollTs == 0;
+                _mtuPollTs = now;
+                try { int m = _client.GetAttMtu(); if (m > 23) { _mtu = m; Ambilight.L("bluetooth: MTU nachtraeglich " + m); return _mtu; } } catch { }
+                if (!first) try { _client.SetAttMtu(517); } catch { }
+                return _mtu;
+            }
+        }
         public bool Connected { get { return _connected; } }
 
         public bool Connect(string mac, out string err)
